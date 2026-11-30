@@ -1,6 +1,7 @@
 package main
 
 import (
+    "math"
     "time"
 
     rl "github.com/gen2brain/raylib-go/raylib"
@@ -19,6 +20,10 @@ uniform float timeSeconds;
 uniform float waterlineY;
 uniform float oceanEnabled;
 uniform vec3 lightingTint;
+uniform float lightingEnabled;
+uniform vec2 lightCenter;
+uniform vec3 lightColor;
+uniform float lightStrength;
 out vec4 finalColor;
 
 void main() {
@@ -42,8 +47,30 @@ void main() {
     float strength = (0.018 * ripple + 0.06 * glint) *
                      oceanEnabled * sameAsSea * insideWater;
 
-    col.rgb = clamp(col.rgb * (1.0 + strength) * lightingTint, 0.0, 1.0);
-    finalColor = col * fragColor;
+    col.rgb *= 1.0 + strength;
+
+    if (lightingEnabled > 0.5) {
+        // Broad, stationary screen-space illumination: unlike a wave UV
+        // displacement, this must not shift characters or animation pixels.
+        // The center follows local time slowly and is high in the sky.
+        vec2 uv = gl_FragCoord.xy / frameSize;
+        vec2 delta = uv - lightCenter;
+        delta.x *= frameSize.x / frameSize.y;
+        float halo = exp(-dot(delta, delta) * 13.0);
+        float atmosphere = exp(-dot(delta, delta) * 3.0);
+        float sky = smoothstep(0.57, 0.83, uv.y);
+        float luminance = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));
+
+        // Subtle local brightness changes continuously without changing the
+        // script frame rate, while the broad ambient tint is time-dependent.
+        float breathe = 1.0 + 0.018 * sin(timeSeconds * 0.4);
+        float glow = lightStrength * (0.72 * halo + 0.28 * atmosphere) * breathe;
+        col.rgb = col.rgb * lightingTint
+                + lightColor * glow * (0.40 + 0.60 * luminance)
+                + lightColor * (0.018 * sky);
+    }
+
+    finalColor = vec4(clamp(col.rgb, 0.0, 1.0), col.a) * fragColor;
 }`
 
 var (
@@ -56,6 +83,10 @@ var (
     enhancedWaterlineLoc int32
     enhancedOceanEnabledLoc int32
     enhancedLightingLoc int32
+    enhancedLightingEnabledLoc int32
+    enhancedLightCenterLoc int32
+    enhancedLightColorLoc int32
+    enhancedLightStrengthLoc int32
 )
 
 func enhancedInit() {
@@ -74,6 +105,10 @@ func enhancedInit() {
     enhancedWaterlineLoc = rl.GetShaderLocation(enhancedShader, "waterlineY")
     enhancedOceanEnabledLoc = rl.GetShaderLocation(enhancedShader, "oceanEnabled")
     enhancedLightingLoc = rl.GetShaderLocation(enhancedShader, "lightingTint")
+    enhancedLightingEnabledLoc = rl.GetShaderLocation(enhancedShader, "lightingEnabled")
+    enhancedLightCenterLoc = rl.GetShaderLocation(enhancedShader, "lightCenter")
+    enhancedLightColorLoc = rl.GetShaderLocation(enhancedShader, "lightColor")
+    enhancedLightStrengthLoc = rl.GetShaderLocation(enhancedShader, "lightStrength")
 }
 
 func grReleaseOceanReference() {
@@ -121,31 +156,58 @@ func enhancedWaterline(night bool) float32 {
     return 170
 }
 
-// Deliberately mild ambient colors preserve the 16-color artwork's character.
-// Original day/night flags take precedence over wall-clock hours.
+// The first prototype returned exactly neutral RGB at noon, making the
+// "Dynamic Lighting" option invisible for most daytime tests. Always provide
+// a visible-but-conservative ambient grade, plus a localized light source.
 func enhancedLightingTint(hour float64, night bool) [3]float32 {
     if night {
-        return [3]float32{0.975, 0.99, 1.025}
+        return [3]float32{0.91, 0.955, 1.045}
     }
-    sunset := (hour - 14) / 4
-    if sunset < 0 {
-        sunset = 0
-    }
-    if sunset > 1 {
-        sunset = 1
-    }
-    morning := (10 - hour) / 4
-    if morning < 0 {
-        morning = 0
-    }
-    if morning > 1 {
-        morning = 1
+    // Daytime lighting is warmer toward sunrise/sunset and neutral-warm
+    // around noon. The center halo is independent of this global grade.
+    morning := clampEnhanced((10-hour)/4, 0, 1)
+    evening := clampEnhanced((hour-14)/4, 0, 1)
+    warmth := morning
+    if evening > warmth {
+        warmth = evening
     }
     return [3]float32{
-        float32(1.0 + 0.04*sunset + 0.008*morning),
-        float32(1.0 + 0.01*sunset),
-        float32(1.0 - 0.025*sunset + 0.008*morning),
+        float32(1.035 + 0.08*warmth),
+        float32(1.018 + 0.004*warmth),
+        float32(0.99 - 0.085*warmth),
     }
+}
+
+func clampEnhanced(v, low, high float64) float64 {
+    if v < low {
+        return low
+    }
+    if v > high {
+        return high
+    }
+    return v
+}
+
+// Native shader coordinates have their origin at the lower-left. Keep the
+// light above the ocean horizon even in 16:9/ultrawide compositions.
+func enhancedLightingCenter(hour float64, night bool) [2]float32 {
+    if night {
+        return [2]float32{0.77, 0.83}
+    }
+    progress := clampEnhanced((hour-6)/12, 0, 1)
+    height := 0.77 + 0.15*(1.0-math.Abs(2.0*progress-1.0))
+    return [2]float32{float32(0.18 + 0.64*progress), float32(height)}
+}
+
+func enhancedLightAppearance(hour float64, night bool) ([3]float32, float32) {
+    if night {
+        return [3]float32{0.33, 0.55, 1.0}, 0.19
+    }
+    // Warm orange at the edges of the day, pale golden overhead at noon.
+    progress := clampEnhanced((hour-6)/12, 0, 1)
+    warmth := math.Abs(2.0*progress-1.0)
+    return [3]float32{1.0, float32(0.98 - 0.30*warmth), float32(0.83 - 0.44*warmth)},
+        float32(0.15 + 0.08*warmth)
 }
 
 func grApplyEnhancedEffects(source *rl.RenderTexture2D) *rl.RenderTexture2D {
@@ -159,10 +221,17 @@ func grApplyEnhancedEffects(source *rl.RenderTexture2D) *rl.RenderTexture2D {
         oceanOn[0] = 1
     }
     tint := [3]float32{1, 1, 1}
+    center := [2]float32{0.5, 0.85}
+    lightColor := [3]float32{1, 1, 1}
+    lightStrength := float32(0)
+    lightingOn := []float32{0}
     if activeConfig.DynamicLighting {
         now := time.Now()
         hour := float64(now.Hour()) + float64(now.Minute())/60
         tint = enhancedLightingTint(hour, night)
+        center = enhancedLightingCenter(hour, night)
+        lightColor, lightStrength = enhancedLightAppearance(hour, night)
+        lightingOn[0] = 1
     }
     size := []float32{float32(virtualWidth), float32(virtualHeight)}
     seconds := []float32{float32(rl.GetTime())}
@@ -176,6 +245,10 @@ func grApplyEnhancedEffects(source *rl.RenderTexture2D) *rl.RenderTexture2D {
     rl.SetShaderValue(enhancedShader, enhancedWaterlineLoc, line, rl.ShaderUniformFloat)
     rl.SetShaderValue(enhancedShader, enhancedOceanEnabledLoc, oceanOn, rl.ShaderUniformFloat)
     rl.SetShaderValue(enhancedShader, enhancedLightingLoc, tint[:], rl.ShaderUniformVec3)
+    rl.SetShaderValue(enhancedShader, enhancedLightingEnabledLoc, lightingOn, rl.ShaderUniformFloat)
+    rl.SetShaderValue(enhancedShader, enhancedLightCenterLoc, center[:], rl.ShaderUniformVec2)
+    rl.SetShaderValue(enhancedShader, enhancedLightColorLoc, lightColor[:], rl.ShaderUniformVec3)
+    rl.SetShaderValue(enhancedShader, enhancedLightStrengthLoc, []float32{lightStrength}, rl.ShaderUniformFloat)
     src := rl.NewRectangle(0, 0, float32(virtualWidth), -float32(virtualHeight))
     dst := rl.NewRectangle(0, 0, float32(virtualWidth), float32(virtualHeight))
     rl.DrawTexturePro(source.Texture, src, dst, rl.Vector2Zero(), 0, rl.White)
