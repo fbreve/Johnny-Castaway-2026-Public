@@ -330,6 +330,7 @@ func grDetachBackgroundLayerAlias(background *rl.RenderTexture2D) {
 }
 
 func grReleaseScreen() {
+	grReleaseOceanReference()
 	if grBackgroundSur == nil {
 		return
 	}
@@ -647,9 +648,11 @@ func graphicsInit() {
 	crtSimulatorScanLoc = rl.GetShaderLocation(crtSimulatorShader, "scanlineWeight")
 	crtSimulatorCurveLoc = rl.GetShaderLocation(crtSimulatorShader, "curvatureWeight")
 	crtSimulatorVigLoc = rl.GetShaderLocation(crtSimulatorShader, "vignetteWeight")
+	enhancedInit()
 }
 
 func graphicsEnd() {
+	enhancedClose()
 	grReleaseSavedLayer()
 	grReleaseScreen()
 
@@ -1057,8 +1060,9 @@ func grUpdateDisplay(
 		}
 
 		if grFinalRenderSur != nil {
+			displaySurface := grApplyEnhancedEffects(grFinalRenderSur)
 			for _, r := range monitorDrawRects {
-				drawTextureToScreen(grFinalRenderSur, ModeFlipped, r.offsetX, r.offsetY, r.renderW, r.renderH)
+				drawTextureToScreen(displaySurface, ModeFlipped, r.offsetX, r.offsetY, r.renderW, r.renderH)
 			}
 		}
 

@@ -49,6 +49,10 @@ func islandInit(ttmThread *TTtmThread) {
 		grLoadScreen(scrName)
 	}
 
+	// Preserve the pristine sea as a GPU reference before the island and
+	// its animated actors are drawn. Only unchanged sea pixels can shimmer.
+	grCaptureOceanReference()
+
 	ttmThread.ttmLayer = grBackgroundSur
 
 	grDx = islandState.xPos
