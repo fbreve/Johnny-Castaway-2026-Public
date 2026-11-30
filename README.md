@@ -119,7 +119,7 @@ The following sections document implemented features and fixes, including techni
 
 ### 🌊 Optional Enhanced Ambient Effects (Experimental)
 * **Ocean Shimmer (off by default)**: Animates subtle highlights over intact ocean pixels without moving source pixels. A captured reference of the pristine ocean is compared to the composited scene, excluding Johnny, islands, waves and other drawn objects from the effect. Day and night use different conservative horizon thresholds. Non-island scenes remain untouched.
-* **Dynamic Lighting (off by default)**: Applies a mild time-of-day tint to island scenes (warmer late afternoon, slightly cooler at night), without changing original story timing or scene scripts.
+* **Dynamic Lighting (off by default)**: Applies a visible, conservative time-of-day grade plus a soft localized glow in island scenes. The sunlight moves from left to right as the day progresses; evenings receive warmer light and nights receive cooler moonlit illumination. Even midday is no longer identical to the classic image. The effect leaves original pixel positions and animation timing unchanged.
 * **Compatibility**: These effects are an optional, separate native-resolution shader pass that feeds into the existing scaling and CRT filters. With both unchecked, the original render path is unchanged. Open the screensaver configuration with `/c` to toggle the two checkboxes.
 * **Validation**: The visual effects are experimental and require comparison of real day/night scenes, widescreen and multiple monitors. They do not run inference, depend on network access, or redistribute original assets.
 
