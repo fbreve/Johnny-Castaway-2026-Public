@@ -31,6 +31,8 @@ type TConfig struct {
 	Widescreen    bool
 	FilterMode    int
 	Scanlines     bool
+	OceanShimmer  bool
+	DynamicLighting bool
 	SilentTime    bool
 	SilentStart   int
 	SilentEnd     int
@@ -49,6 +51,8 @@ const (
 	WidescreenKey    = "widescreen="
 	FilterModeKey    = "filterMode="
 	ScanlinesKey     = "scanlines="
+	OceanShimmerKey   = "oceanShimmer="
+	DynamicLightingKey = "dynamicLighting="
 	SilentTimeKey    = "silentTime="
 	SilentStartKey   = "silentStart="
 	SilentEndKey     = "silentEnd="
@@ -79,6 +83,8 @@ func formatConfig(cfg *TConfig) string {
 	fmt.Fprintf(&b, "%s%t\n", WidescreenKey, cfg.Widescreen)
 	fmt.Fprintf(&b, "%s%d\n", FilterModeKey, cfg.FilterMode)
 	fmt.Fprintf(&b, "%s%t\n", ScanlinesKey, cfg.Scanlines)
+	fmt.Fprintf(&b, "%s%t\n", OceanShimmerKey, cfg.OceanShimmer)
+	fmt.Fprintf(&b, "%s%t\n", DynamicLightingKey, cfg.DynamicLighting)
 	fmt.Fprintf(&b, "%s%t\n", SilentTimeKey, cfg.SilentTime)
 	fmt.Fprintf(&b, "%s%d\n", SilentStartKey, cfg.SilentStart)
 	fmt.Fprintf(&b, "%s%d\n", SilentEndKey, cfg.SilentEnd)
@@ -124,6 +130,8 @@ func cfgFileRead(cfg *TConfig) {
 	cfg.Widescreen = false
 	cfg.FilterMode = 0
 	cfg.Scanlines = false
+	cfg.OceanShimmer = false
+	cfg.DynamicLighting = false
 	cfg.SilentTime = false
 	cfg.SilentStart = 2200
 	cfg.SilentEnd = 700
@@ -185,6 +193,10 @@ func cfgFileRead(cfg *TConfig) {
 			}
 		} else if strings.HasPrefix(line, ScanlinesKey) {
 			parseConfigBool(line[len(ScanlinesKey):], &cfg.Scanlines)
+		} else if strings.HasPrefix(line, OceanShimmerKey) {
+			parseConfigBool(line[len(OceanShimmerKey):], &cfg.OceanShimmer)
+		} else if strings.HasPrefix(line, DynamicLightingKey) {
+			parseConfigBool(line[len(DynamicLightingKey):], &cfg.DynamicLighting)
 		} else if strings.HasPrefix(line, SilentTimeKey) {
 			parseConfigBool(line[len(SilentTimeKey):], &cfg.SilentTime)
 		} else if strings.HasPrefix(line, SilentStartKey) {

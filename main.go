@@ -89,6 +89,8 @@ func runOptionsWindow() {
 	filterMode := config.FilterMode
 	filterDropdownOpen := false
 	scanlines := config.Scanlines
+	oceanShimmer := config.OceanShimmer
+	dynamicLighting := config.DynamicLighting
 	silentTime := config.SilentTime
 	silentStart := config.SilentStart
 	silentEnd := config.SilentEnd
@@ -394,6 +396,29 @@ func runOptionsWindow() {
 			scanlines = !scanlines
 		}
 
+		// Optional, independent modern effects. Both are off by default.
+		ocHover := mousePos.X >= 30 && mousePos.X <= 280 && mousePos.Y >= 335 && mousePos.Y <= 370
+		rl.DrawRectangle(30, 344, 18, 18, rl.White)
+		rl.DrawRectangleLines(30, 344, 18, 18, rl.Gray)
+		if oceanShimmer {
+			rl.DrawRectangle(34, 348, 10, 10, rl.GetColor(0x0078d7ff))
+		}
+		drawText("Ocean Shimmer", 60, 345, 16, rl.Black)
+		if ocHover && click {
+			oceanShimmer = !oceanShimmer
+		}
+
+		dlHover := mousePos.X >= 320 && mousePos.X <= 570 && mousePos.Y >= 335 && mousePos.Y <= 370
+		rl.DrawRectangle(320, 344, 18, 18, rl.White)
+		rl.DrawRectangleLines(320, 344, 18, 18, rl.Gray)
+		if dynamicLighting {
+			rl.DrawRectangle(324, 348, 10, 10, rl.GetColor(0x0078d7ff))
+		}
+		drawText("Dynamic Lighting", 350, 345, 16, rl.Black)
+		if dlHover && click {
+			dynamicLighting = !dynamicLighting
+		}
+
 		// Skooter Blog branding link
 		brandText := "Visite o Skooter Blog: www.skooterblog.com"
 		brandSize := float32(16)
@@ -435,6 +460,8 @@ func runOptionsWindow() {
 				config.Widescreen = widescreen
 				config.FilterMode = filterMode
 				config.Scanlines = scanlines
+				config.OceanShimmer = oceanShimmer
+				config.DynamicLighting = dynamicLighting
 				config.SilentTime = silentTime
 				config.SilentStart = silentStart
 				config.SilentEnd = silentEnd
